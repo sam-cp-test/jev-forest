@@ -1,0 +1,7 @@
+node_modules/
+jev-key.txt
+*.log
+*.pid
+frames/
+*.mp4
+.DS_Store

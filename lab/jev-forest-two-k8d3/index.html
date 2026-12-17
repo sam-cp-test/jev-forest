@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Two Diogos go looking for the JEV logo</title>
+<style>
+  :root { --pink:#ff1e8c; --ink:#0c090b; --soft:#f6d9e8; --dim:#b79aa9; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; background:var(--ink); color:var(--soft);
+    font:16px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; }
+  #stage { position:relative; width:100%; max-width:calc(100vh * 16 / 9); margin:0 auto; aspect-ratio:16/9; background:#000; overflow:hidden; container-type:inline-size; }
+  canvas#gl { display:block; width:100%; height:100%; }
+  .panel { position:absolute; background:rgba(12,9,11,.8); border:1px solid rgba(255,30,140,.4); border-radius:1cqw; padding:1.2cqw 1.4cqw; }
+  #hud { left:1.4cqw; top:1.4cqw; width:31cqw; font-size:1.9cqw; }
+  #hud h2 { margin:0 0 .6cqw; font-size:1.6cqw; letter-spacing:.08em; text-transform:uppercase; color:var(--pink); }
+  .row { display:grid; grid-template-columns:10.5cqw 1fr 5cqw; gap:.8cqw; align-items:center; margin:.35cqw 0; }
+  .bar { height:1cqw; background:rgba(255,255,255,.12); border-radius:.5cqw; overflow:hidden; }
+  .bar i { display:block; height:100%; width:0; background:var(--pink); transition:width .2s; }
+  .row.pick span:first-child { color:#fff; font-weight:700; }
+  .row b { text-align:right; font-weight:500; font-variant-numeric:tabular-nums; }
+  #stats { margin-top:.9cqw; padding-top:.9cqw; border-top:1px solid rgba(255,255,255,.14); font-size:1.7cqw; color:var(--dim); }
+  #stats b { color:var(--soft); font-variant-numeric:tabular-nums; }
+  #map { right:1.4cqw; top:1.4cqw; padding:.7cqw; }
+  #map canvas { display:block; width:27cqw; height:15.12cqw; border-radius:.6cqw; }
+  #boxmark { position:absolute; border:.3cqw solid #fff; border-radius:.5cqw; display:none; pointer-events:none; box-shadow:0 0 0 2px rgba(0,0,0,.6); }
+  #say { left:1.4cqw; bottom:1.4cqw; max-width:58%; font-size:2.5cqw; font-weight:600; color:#fff; }
+  #intro { inset:0; border:0; border-radius:0; background:linear-gradient(90deg,rgba(12,9,11,.94) 0,rgba(12,9,11,.8) 50%,rgba(12,9,11,0) 78%);
+    display:flex; flex-direction:column; justify-content:center; padding:0 4.5cqw; }
+  #intro > * { max-width:56cqw; }
+  #intro h1 { margin:0 0 1.6cqw; font-size:4.6cqw; line-height:1.08; color:#fff; }
+  #intro ul { margin:0 0 1.4cqw; padding:0; list-style:none; font-size:2.45cqw; line-height:1.3; color:#fff; }
+  #intro li { margin:0 0 1cqw; padding-left:2.4cqw; position:relative; }
+  #intro li::before { content:""; position:absolute; left:0; top:.95cqw; width:1.1cqw; height:1.1cqw; border-radius:50%; background:var(--pink); }
+  #intro h1 img { height:5cqw; vertical-align:middle; margin-left:1.5cqw; border-radius:.8cqw; }
+  #intro p { margin:0 0 1.4cqw; color:var(--dim); font-size:1.7cqw; }
+  button { font:inherit; color:#fff; background:var(--pink); border:0; border-radius:.9cqw; padding:1cqw 2cqw; cursor:pointer; font-weight:700; font-size:2.2cqw; }
+  button.ghost { background:transparent; border:1px solid rgba(255,255,255,.3); font-weight:500; padding:.4cqw 1cqw; font-size:1.5cqw; }
+  button.ghost.on { border-color:var(--pink); color:var(--pink); }
+  #controls { right:1.4cqw; bottom:1.4cqw; display:none; gap:.7cqw; align-items:center; font-size:1.5cqw; padding:.8cqw 1cqw; }
+  #note { max-width:calc(100vh * 16 / 9); margin:0 auto; padding:18px 20px 40px; color:var(--soft); font-size:clamp(17px,2.1vw,24px); line-height:1.4; }
+  #note ul { margin:0; padding-left:1.2em; } #note li { margin:0 0 .5em; } #note li::marker { color:var(--pink); }
+  #note b { color:#fff; }
+  /* two-searcher layout: views in the middle band, panels above, map and caption below */
+  .strip { position:absolute; left:0; right:0; display:none; }
+  body.split .strip { display:flex; }
+  #top { top:0; height:25%; }
+  #top .pane { flex:1; margin:.8cqw; padding:.8cqw 1.2cqw; background:rgba(255,255,255,.05); border-radius:1cqw; border-top:.5cqw solid var(--c); font-size:1.45cqw; display:grid; grid-template-columns:1fr 13cqw; gap:1.4cqw; align-items:center; }
+  #top h2 { margin:0 0 .1cqw; font-size:1.7cqw; line-height:1.1; color:var(--c); letter-spacing:.04em; }
+  #top .row { grid-template-columns:9cqw 1fr 4.4cqw; margin:0; line-height:1.3; }
+  #top .bar i { background:var(--c); }
+  #top .big { text-align:center; } #top .big .row { display:block; } #top .big .row span { display:block; color:var(--dim); font-size:1.4cqw; }
+  #top .big .row b { display:block; text-align:center; font-size:3.6cqw; font-weight:800; color:#fff; line-height:1.1; } #top .big .bar { display:none; }
+  #top .big small { color:var(--dim); font-size:1.35cqw; }
+  #bot { bottom:0; height:25%; align-items:center; gap:1.6cqw; padding:0 1.4cqw; }
+  #map { position:static; padding:.5cqw; display:block !important; } #map canvas { width:19.5cqw; height:12.2cqw; }
+  #say { position:static; transform:none; flex:1; max-width:none; border:0; background:none; font-size:2.5cqw; text-align:left; padding:0; display:block !important; }
+  #stats { margin:0; padding:0; border:0; font-size:1.7cqw; width:22cqw; }
+  #controls { position:static; display:flex; flex-wrap:wrap; width:15cqw; border:0; background:none; padding:0; }
+  .boxmark { position:absolute; border:.3cqw solid #fff; border-radius:.5cqw; display:none; pointer-events:none; box-shadow:0 0 0 2px rgba(0,0,0,.6); }
+  body.cheer #top { display:none; }
+  #flash { position:absolute; inset:0; display:none; flex-direction:column; align-items:center; justify-content:center; background:#ffd21f; color:#111; text-align:center; z-index:5; }
+  #flash b { font-size:15cqw; font-weight:900; line-height:.95; letter-spacing:-.02em; }
+  #flash span { font-size:3cqw; font-weight:700; margin-top:1.5cqw; }
+  #cap { position:absolute; left:0; right:0; bottom:5cqw; text-align:center; font-size:4cqw; font-weight:800; color:#fff; display:none; text-shadow:0 .2cqw .8cqw #000; }
+  #map canvas { width:21.5cqw !important; height:12.1cqw !important; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="gl"></canvas>
+  <div class="boxmark" id="box0"></div><div class="boxmark" id="box1"></div>
+  <div class="strip" id="top">
+    <div class="pane" id="p0" style="--c:#ff5fb0"><div><h2>Diogo · JEV collar</h2>
+      <div class="row" data-k="left"><span>Left</span><div class="bar"><i></i></div><b>–</b></div>
+      <div class="row" data-k="straight"><span>Straight</span><div class="bar"><i></i></div><b>–</b></div>
+      <div class="row" data-k="right"><span>Right</span><div class="bar"><i></i></div><b>–</b></div>
+</div>
+      <div class="big"><div class="row" data-k="seen"><span>Logo in view?</span><div class="bar"><i></i></div><b>–</b></div><small>False alarms <b class="fa">0</b></small></div></div>
+    <div class="pane" id="p1" style="--c:#ffd21f"><div><h2>Diogo · SAFE collar</h2>
+      <div class="row" data-k="left"><span>Left</span><div class="bar"><i></i></div><b>–</b></div>
+      <div class="row" data-k="straight"><span>Straight</span><div class="bar"><i></i></div><b>–</b></div>
+      <div class="row" data-k="right"><span>Right</span><div class="bar"><i></i></div><b>–</b></div>
+</div>
+      <div class="big"><div class="row" data-k="seen"><span>Logo in view?</span><div class="bar"><i></i></div><b>–</b></div><small>False alarms <b class="fa">0</b></small></div></div>
+  </div>
+  <div class="strip" id="bot">
+    <div id="map" class="panel"><canvas width="500" height="281"></canvas></div>
+    <div id="stats">Step <b id="sStep">0</b> each<br>Plinths checked <b id="sSeen">0</b> of <b id="sAll">0</b><br><b id="sModel"></b></div>
+    <div id="say"></div>
+    <div id="controls"><button class="ghost" id="bPlay">Pause</button><button class="ghost" data-s="1">1×</button><button class="ghost on" data-s="4">4×</button><button class="ghost" data-s="16">16×</button></div>
+  </div>
+  <div id="cap"></div>
+  <div id="flash"><b>HALF<br>PRICE</b><span>Jev 1.16 · 50% off to the end of 2026</span></div>
+  <div id="intro" class="panel">
+    <h1>Diogo goes looking for the JEV logo, twice<img src="jev-logo.png" alt="The JEV logo: two interlocking hexagonal blocks"></h1>
+    <ul>
+      <li>One of these 1,459 symbols is JEV's logo. Each is a knee-high plinth.</li>
+      <li>JEV is Diogo's eyes: one first-person picture per step, then left, straight or right.</li>
+      <li>Jev 1.16 is half price this month. So this time there are two of him.</li>
+    </ul>
+    <p id="modeNote"></p>
+    <div><button id="bStart">Start the hunt</button></div>
+  </div>
+</div>
+<div id="note"></div>
+
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
+
+const Q = new URLSearchParams(location.search);
+const LIVE = Q.has('live'), CLIP = Q.has('clip'), MAX_STEPS = +(Q.get('max') || 800), MODEL = Q.get('model') || 'jev-1.16.0';
+const K = 0.055, RK = 0.027, PH = 0.6;
+const EYE = 1.55, PITCH = -0.6, FOV = 78, BODY = 0.25, STEP = 2.2, TURN = 40 * Math.PI / 180;
+const $ = (s) => document.querySelector(s);
+
+const data = await (await fetch('plinths.json')).json();
+const P = data.p.map(([x, y, r]) => ({ x: x * K, z: y * K, r: r * RK, px: x, py: y, pr: r }));
+const TARGET = data.target, WX = data.w * K, WZ = data.h * K;
+$('#sAll').textContent = P.length.toLocaleString();
+let run = null;
+if (!LIVE) { try { const r = await fetch('run.json'); if (r.ok) run = await r.json(); } catch {} }
+
+// ---------- scene ----------
+const canvas = $('#gl');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setClearColor(0x0c090b);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0c090b);
+scene.fog = new THREE.Fog(0x0c090b, 14, 38);
+const camera = new THREE.PerspectiveCamera(FOV, 16 / 9, 0.05, 80);
+camera.rotation.order = 'YXZ';
+scene.add(new THREE.HemisphereLight(0xffd6ea, 0x20101a, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 1.4); sun.position.set(3, 6, 4); scene.add(sun);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(WX + 80, WZ + 80), new THREE.MeshBasicMaterial({ color: 0x151014 }));
+ground.rotation.x = -Math.PI / 2; ground.position.set(WX / 2, 0, WZ / 2); scene.add(ground);
+
+const tex = await new THREE.TextureLoader().loadAsync('symbols.webp');
+tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter;
+
+// all plinths merged: textured tops + dark sides
+const SEG = 20, topPos = [], topUv = [], topCol = [], sidePos = [], sideNor = [], sideCol = [];
+for (const p of P) {
+  for (let i = 0; i < SEG; i++) {
+    const a0 = i / SEG * Math.PI * 2, a1 = (i + 1) / SEG * Math.PI * 2;
+    const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+    topPos.push(p.x, PH, p.z, p.x + c1 * p.r, PH, p.z + s1 * p.r, p.x + c0 * p.r, PH, p.z + s0 * p.r);
+    const u = (dx, dy) => topUv.push((p.px + dx * p.pr) / data.w, 1 - (p.py + dy * p.pr) / data.h);
+    u(0, 0); u(c1, s1); u(c0, s0);
+    for (let k = 0; k < 9; k++) topCol.push(1);
+    sidePos.push(p.x + c0 * p.r, 0, p.z + s0 * p.r, p.x + c0 * p.r, PH, p.z + s0 * p.r, p.x + c1 * p.r, PH, p.z + s1 * p.r,
+                 p.x + c0 * p.r, 0, p.z + s0 * p.r, p.x + c1 * p.r, PH, p.z + s1 * p.r, p.x + c1 * p.r, 0, p.z + s1 * p.r);
+    sideNor.push(c0, 0, s0, c0, 0, s0, c1, 0, s1, c0, 0, s0, c1, 0, s1, c1, 0, s1);
+    for (let k = 0; k < 6; k++) sideCol.push(0.29, 0.08, 0.2);
+  }
+}
+const topGeo = new THREE.BufferGeometry();
+topGeo.setAttribute('position', new THREE.Float32BufferAttribute(topPos, 3));
+topGeo.setAttribute('uv', new THREE.Float32BufferAttribute(topUv, 2));
+topGeo.setAttribute('color', new THREE.Float32BufferAttribute(topCol, 3));
+scene.add(new THREE.Mesh(topGeo, new THREE.MeshBasicMaterial({ map: tex, vertexColors: true })));
+const sideGeo = new THREE.BufferGeometry();
+sideGeo.setAttribute('position', new THREE.Float32BufferAttribute(sidePos, 3));
+sideGeo.setAttribute('normal', new THREE.Float32BufferAttribute(sideNor, 3));
+sideGeo.setAttribute('color', new THREE.Float32BufferAttribute(sideCol, 3));
+scene.add(new THREE.Mesh(sideGeo, new THREE.MeshLambertMaterial({ vertexColors: true })));
+// a plinth JEV has had a clear look at gets a white side, so explored ground shows from far off
+function whiten(i) { const c = sideGeo.attributes.color; for (let k = 0; k < SEG * 6; k++) c.setXYZ(i * SEG * 6 + k, 1, 1, 1); c.needsUpdate = true; }
+// wall round the field
+{ const wm = new THREE.MeshLambertMaterial({ color: 0x8a7a86 }), m = 1.6, H = 3.2;
+  for (const [w, d, x, z] of [[WX + 2 * m + 1, 0.5, WX / 2, -m], [WX + 2 * m + 1, 0.5, WX / 2, WZ + m], [0.5, WZ + 2 * m + 1, -m, WZ / 2], [0.5, WZ + 2 * m + 1, WX + m, WZ / 2]]) {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(w, H, d), wm); b.position.set(x, H / 2, z); scene.add(b); } }
+function dimPlinth(i, v) { const c = topGeo.attributes.color; for (let k = 0; k < SEG * 3; k++) c.setXYZ(i * SEG * 3 + k, v, v, v); c.needsUpdate = true; }
+
+// breadcrumbs: small white JEV marks on the ground
+const logoImg = new Image(); await new Promise((ok, no) => { logoImg.onload = ok; logoImg.onerror = no; logoImg.src = 'jev-logo.png'; });
+const mc = document.createElement('canvas'); mc.width = mc.height = 128;
+{ const g = mc.getContext('2d'); g.drawImage(logoImg, 0, 0, 128, 128); const d = g.getImageData(0, 0, 128, 128);
+  for (let i = 0; i < d.data.length; i += 4) { const dark = d.data[i] < 120; d.data[i] = d.data[i + 1] = d.data[i + 2] = 255; d.data[i + 3] = dark ? 255 : 0; }
+  g.putImageData(d, 0, 0); }
+const crumbGeo = new THREE.PlaneGeometry(0.42, 0.42); crumbGeo.rotateX(-Math.PI / 2);
+const crumbs = new THREE.InstancedMesh(crumbGeo, new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(mc), transparent: true, fog: false }), 6000);
+crumbs.count = 0; crumbs.frustumCulled = false; scene.add(crumbs);
+const M4 = new THREE.Matrix4();
+function dropCrumb(x, z, th) { if (crumbs.count >= 6000) return; M4.makeRotationY(-th); M4.setPosition(x, 0.02, z); crumbs.setMatrixAt(crumbs.count++, M4); crumbs.instanceMatrix.needsUpdate = true; }
+
+// a Diogo: blocky, pink hair, pink jacket open at the front, and a dog collar with lettering
+function makeHero(collarCol, text, textCol) { const hero = new THREE.Group(), L = (c) => new THREE.MeshLambertMaterial({ color: c });
+  const bx = (w, h, d, col, x, y, z, parent = hero) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), L(col)); m.position.set(x, y, z); parent.add(m); return m; };
+  const PINK = 0xf0489a, DPINK = 0xc92f7c, LPINK = 0xff7ab8, SKIN = 0xe8b08c, SKIND = 0xcf9470, HAIR = 0xe0358a, HAIRD = 0xb81f6e;
+  // shoes, jeans
+  for (const sd of [-1, 1]) { bx(0.21, 0.09, 0.32, 0x2b2b30, sd * 0.11, 0.045, 0.04); bx(0.21, 0.03, 0.32, 0xdedede, sd * 0.11, 0.015, 0.04); bx(0.2, 0.68, 0.22, 0x1c1a1d, sd * 0.11, 0.43, 0); bx(0.2, 0.03, 0.225, 0x2e2b30, sd * 0.11, 0.45, 0); }
+  bx(0.42, 0.05, 0.235, 0x3b2a1e, 0, 0.775, 0); bx(0.06, 0.05, 0.02, 0xc9c9c9, 0, 0.775, 0.12);          // belt and buckle
+  // t-shirt, jacket: two front panels, back, lapels, hem, pockets
+  bx(0.44, 0.58, 0.24, 0x3a3a3d, 0, 1.08, 0);
+  for (const sd of [-1, 1]) { bx(0.15, 0.6, 0.27, PINK, sd * 0.16, 1.08, 0); bx(0.07, 0.2, 0.02, LPINK, sd * 0.1, 1.27, 0.14); bx(0.15, 0.04, 0.275, DPINK, sd * 0.16, 0.8, 0); bx(0.09, 0.02, 0.01, DPINK, sd * 0.165, 0.97, 0.137); }
+  bx(0.46, 0.6, 0.06, PINK, 0, 1.08, -0.105); bx(0.46, 0.04, 0.065, DPINK, 0, 0.8, -0.105);
+  // arms on shoulder pivots: sleeve, cuff, hand
+  const arms = [-1, 1].map((sd) => { const g = new THREE.Group(); g.position.set(sd * 0.32, 1.37, 0); hero.add(g);
+    bx(0.17, 0.52, 0.22, PINK, 0, -0.26, 0, g); bx(0.175, 0.07, 0.225, DPINK, 0, -0.555, 0, g); bx(0.15, 0.12, 0.2, SKIN, 0, -0.65, 0, g); return g; });
+  // neck and the dog collar
+  bx(0.2, 0.14, 0.2, SKIN, 0, 1.43, 0);
+  bx(0.3, 0.1, 0.3, collarCol, 0, 1.43, 0); bx(0.07, 0.07, 0.02, 0xd9d9d9, 0, 1.365, 0.155);
+  { const c = document.createElement('canvas'); c.width = 256; c.height = 84; const g = c.getContext('2d'); g.fillStyle = '#' + collarCol.toString(16).padStart(6, '0'); g.fillRect(0, 0, 256, 84);
+    g.fillStyle = textCol; g.font = '900 66px ui-sans-serif,system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 128, 46, 236);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const mat = new THREE.MeshBasicMaterial({ map: t });
+    for (const [z, ry] of [[0.1515, 0], [-0.1515, Math.PI]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.29, 0.095), mat); m.position.set(0, 1.43, z); m.rotation.y = ry; hero.add(m); } }
+  // head: face, ears, hair with tufts
+  const HY = 1.69; bx(0.4, 0.4, 0.4, SKIN, 0, HY, 0); bx(0.4, 0.1, 0.02, SKIND, 0, HY - 0.15, 0.2); bx(0.04, 0.1, 0.1, SKIN, -0.22, HY, 0); bx(0.04, 0.1, 0.1, SKIN, 0.22, HY, 0);
+  for (const sd of [-1, 1]) { bx(0.09, 0.07, 0.02, 0xffffff, sd * 0.09, HY + 0.02, 0.205); bx(0.05, 0.07, 0.02, 0x4a2c1a, sd * 0.1, HY + 0.02, 0.21); bx(0.11, 0.03, 0.02, 0x3a2416, sd * 0.09, HY + 0.085, 0.205); }
+  bx(0.06, 0.08, 0.04, SKIND, 0, HY - 0.03, 0.21); bx(0.16, 0.035, 0.02, 0xffffff, 0, HY - 0.115, 0.212); bx(0.2, 0.015, 0.02, 0x7a3b2e, 0, HY - 0.095, 0.213);
+  bx(0.44, 0.1, 0.44, HAIR, 0, HY + 0.22, 0); bx(0.44, 0.3, 0.1, HAIR, 0, HY + 0.07, -0.19); bx(0.05, 0.16, 0.2, HAIR, -0.215, HY + 0.12, -0.06); bx(0.05, 0.16, 0.2, HAIR, 0.215, HY + 0.12, -0.06);
+  for (const [x, z, h, c] of [[-0.14, 0.12, 0.08, HAIR], [0.02, 0.15, 0.11, LPINK], [0.15, 0.1, 0.07, HAIR], [-0.08, -0.02, 0.1, HAIRD], [0.1, -0.05, 0.12, HAIR], [-0.15, -0.14, 0.07, LPINK], [0.04, -0.15, 0.09, HAIRD]]) bx(0.11, h, 0.11, c, x, HY + 0.27 + h / 2, z);
+  scene.add(hero); hero.userData.setArms = (t) => arms.forEach((g, i) => { g.rotation.x = -Math.PI * 0.94 * t; g.rotation.z = (i ? 1 : -1) * 0.28 * t; }); return hero; }
+
+// ---------- walking ----------
+function pushOut(o) { for (let it = 0; it < 3; it++) for (const p of P) { const dx = o.x - p.x; if (dx > 1.2 || dx < -1.2) continue; const dz = o.z - p.z, d = Math.hypot(dx, dz), m = p.r + BODY;
+    if (d < m) { const s = d > 1e-6 ? (m - d) / d : 0; o.x += dx * s || 0.01; o.z += dz * s; } }
+  o.x = Math.min(WX + 1, Math.max(-1, o.x)); o.z = Math.min(WZ + 1, Math.max(-1, o.z)); }
+function walk(pos, th) { const o = { x: pos.x, z: pos.z }; for (let i = 0; i < 44; i++) { o.x += Math.sin(th) * STEP / 44; o.z -= Math.cos(th) * STEP / 44; pushOut(o); }
+  return { x: o.x, z: o.z, th, d: Math.hypot(o.x - pos.x, o.z - pos.z) }; }
+function advance(pos, act) { const th = pos.th + (act === 'left' ? -TURN : act === 'right' ? TURN : act === 'turn_around' ? Math.PI : 0);
+  let best = walk(pos, th); if (best.d < STEP * 0.6) for (const off of [0.35, -0.35, 0.7, -0.7, 1.05, -1.05]) { const w = walk(pos, th + off); if (w.d > best.d + 0.05) best = w; if (best.d >= STEP * 0.6) break; }
+  return { x: best.x, z: best.z, th }; }
+
+// the two searchers: opposite sides of the field, facing in
+const STARTS = [{ x: -0.6, z: WZ / 2, th: Math.PI / 2 }, { x: WX + 0.6, z: WZ / 2, th: -Math.PI / 2 }];
+const WHO = [{ name: 'JEV', col: '#ff5fb0', collar: 0x111111, ink: '#ffffff' }, { name: 'SAFE', col: '#ffd21f', collar: 0xffd21f, ink: '#111111' }];
+const A = STARTS.map((s, i) => { const cam = new THREE.PerspectiveCamera(FOV, 16 / 9, 0.05, 90); cam.rotation.order = 'YXZ';
+  const a = { i, name: 'Diogo ' + WHO[i].name, col: WHO[i].col, pos: { ...s }, cam, hero: makeHero(WHO[i].collar, WHO[i].name, WHO[i].ink), trail: [[s.x, s.z]], alarms: 0 }; return a; });
+function setCam(a, p = a.pos) { a.cam.position.set(p.x, EYE, p.z); a.cam.rotation.set(PITCH, -p.th, 0); a.hero.position.set(p.x, 0, p.z); a.hero.rotation.y = Math.PI - p.th; }
+A.forEach((a) => setCam(a));
+let mode = 'intro', roundN = 0, speed = 4, paused = false, found = false, winner = null;
+const seenSet = new Set(), checked = new Set();
+
+const V3 = new THREE.Vector3();
+// a plinth either Diogo has had a clear, close look at gets white sides. They share notes.
+function markSeen(a) { a.cam.updateMatrixWorld(); P.forEach((p, i) => { if (seenSet.has(i)) return; const d = Math.hypot(p.x - a.pos.x, p.z - a.pos.z); if (d > 4.2) return;
+    V3.set(p.x, PH, p.z).project(a.cam); if (V3.z < 1 && Math.abs(V3.x) < 0.9 && Math.abs(V3.y) < 0.95) { seenSet.add(i); whiten(i); } }); $('#sSeen').textContent = seenSet.size.toLocaleString(); }
+const ray = new THREE.Raycaster(), topPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -PH);
+function plinthAt(a, fx, fy) { a.cam.updateMatrixWorld(); ray.setFromCamera(new THREE.Vector2(fx * 2 - 1, 1 - fy * 2), a.cam);
+  const h = ray.ray.intersectPlane(topPlane, new THREE.Vector3()); if (!h) return -1; let best = -1, bd = 1e9;
+  P.forEach((p, i) => { const d = Math.hypot(p.x - h.x, p.z - h.z); if (d < p.r * 1.25 && d < bd) { bd = d; best = i; } }); return best; }
+function boxPlinth(a, b) { const n = new Map(); for (let i = 0; i < 7; i++) for (let j = 0; j < 7; j++) {
+    const h = plinthAt(a, b.left + (b.right - b.left) * (i + 0.5) / 7, b.top + (b.bottom - b.top) * (j + 0.5) / 7); if (h >= 0) n.set(h, (n.get(h) || 0) + 1); }
+  let best = -1, c = 0; for (const [k, v] of n) if (v > c) { c = v; best = k; } return best; }
+
+// ---------- HUD ----------
+function showAnswers(a, ans) { const root = document.querySelector('#p' + a.i), pr = ans.go ? ans.go.probabilities : {};
+  for (const el of root.querySelectorAll('.row')) { const k = el.dataset.k, v = k === 'seen' ? ans.seen : pr[k];
+    el.querySelector('i').style.width = v == null ? '0' : (v * 100).toFixed(0) + '%'; el.querySelector('b').textContent = v == null ? '–' : (v * 100).toFixed(0) + '%';
+    el.classList.toggle('pick', !!ans.go && ans.go.choice === k); }
+  root.querySelector('.fa').textContent = a.alarms; }
+function say(t) { $('#say').textContent = t || ''; }
+function showBox(a, b) { const el = $('#box' + a.i); if (!b) { el.style.display = 'none'; return; }
+  Object.assign(el.style, { display: 'block', left: (a.i * 50 + b.left * 50) + '%', top: (25 + b.top * 50) + '%', width: (b.right - b.left) * 50 + '%', height: (b.bottom - b.top) * 50 + '%' }); }
+const mapC = $('#map canvas'), mg = mapC.getContext('2d');
+function drawMap() { const s = 500 / WX; mg.fillStyle = '#000'; mg.fillRect(0, 0, 500, 281); mg.globalAlpha = 0.4; mg.drawImage(tex.image, 0, 0, 500, 500 * WZ / WX); mg.globalAlpha = 1;
+  for (const a of A) { mg.strokeStyle = a.col; mg.lineWidth = 2.5; mg.beginPath(); a.trail.forEach(([x, z], i) => i ? mg.lineTo(x * s, z * s) : mg.moveTo(x * s, z * s)); mg.stroke();
+    mg.fillStyle = a.col; mg.beginPath(); mg.arc(a.pos.x * s, a.pos.z * s, 6, 0, 7); mg.fill(); }
+  if (found) { mg.strokeStyle = '#fff'; mg.lineWidth = 3; mg.beginPath(); mg.arc(P[TARGET].x * s, P[TARGET].z * s, 11, 0, 7); mg.stroke(); } }
+
+// ---------- animation ----------
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const instant = Q.has('fast');
+async function tween(ms, fn) { if (instant) { fn(1); return; } const t0 = performance.now(); ms /= speed;
+  for (;;) { while (paused) await sleep(80); const t = Math.min(1, (performance.now() - t0) / ms); fn(t * t * (3 - 2 * t)); if (t >= 1) return; await new Promise(requestAnimationFrame); } }
+async function moveTo(a, next) { const s = { ...a.pos }; let dth = next.th - s.th; while (dth > Math.PI) dth -= 2 * Math.PI; while (dth < -Math.PI) dth += 2 * Math.PI;
+  await tween(300, (t) => setCam(a, { x: s.x, z: s.z, th: s.th + dth * t }));
+  await tween(520, (t) => setCam(a, { x: s.x + (next.x - s.x) * t, z: s.z + (next.z - s.z) * t, th: next.th }));
+  a.pos = { ...next }; setCam(a); dropCrumb(a.pos.x, a.pos.z, a.pos.th); a.trail.push([a.pos.x, a.pos.z]); markSeen(a); }
+
+const cine = new THREE.PerspectiveCamera(60, 16 / 9, 0.05, 140);
+function size() { const v = new THREE.Vector2(); renderer.getSize(v); return v; }
+function renderOne(cam, hide) { const s = size(); renderer.setScissorTest(false); renderer.setViewport(0, 0, s.x, s.y); for (const a of A) a.hero.visible = a !== hide && !a.hidden; renderer.render(scene, cam); }
+function renderSplit() { const s = size(); renderer.setScissorTest(false); renderer.setViewport(0, 0, s.x, s.y); renderer.clear(); renderer.setScissorTest(true);
+  for (const a of A) { const x = a.i * s.x / 2 + 2, w = s.x / 2 - 4, h = s.y / 2; renderer.setViewport(x, s.y / 4, w, h); renderer.setScissor(x, s.y / 4, w, h);
+    for (const b of A) b.hero.visible = b !== a; renderer.render(scene, a.cam); }
+  renderer.setScissorTest(false); }
+function frame(a) { renderOne(a.cam, a); const c = document.createElement('canvas'); c.width = 960; c.height = 540; c.getContext('2d').drawImage(canvas, 0, 0, 960, 540); return c.toDataURL('image/jpeg', 0.88); }
+
+let cheer = null;
+function cheerCam(sway) { const p = winner.pos, th = p.th + sway, fx = Math.sin(th), fz = -Math.cos(th);
+  return { p: new THREE.Vector3(p.x - fx * 2.3 + -fz * 2.5, 2.2, p.z - fz * 2.3 + fx * 2.5), l: new THREE.Vector3(p.x + Math.sin(p.th) * 0.9, 0.95, p.z - Math.cos(p.th) * 0.9) }; }
+async function celebrate() { const c = cheerCam(0); cine.position.copy(winner.cam.position); cine.quaternion.copy(winner.cam.quaternion); cine.fov = FOV; cine.updateProjectionMatrix();
+  const from = cine.position.clone(), fq = cine.quaternion.clone(); cine.position.copy(c.p); cine.lookAt(c.l); const tq = cine.quaternion.clone(); cine.position.copy(from); cine.quaternion.copy(fq);
+  mode = 'cheer'; document.body.classList.add('cheer'); const sp = speed; speed = 1;
+  await tween(1500, (t) => { cine.position.lerpVectors(from, c.p, t); cine.quaternion.slerpQuaternions(fq, tq, t); });
+  await tween(450, (t) => winner.hero.userData.setArms(t)); speed = sp; cheer = performance.now(); }
+
+// how sure JEV must be before Diogo treats it as a sighting. Set once from test views before the run (see the note in run.json), never per step.
+const THRESH = run ? (run.threshold ?? 0.5) : +(Q.get('t') || 0.78);
+// one round: both Diogos look, JEV answers for each, both move. Returns true when the logo is found.
+async function applyRound(ans) { roundN++; $('#sStep').textContent = roundN; let alarm = false;
+  for (const a of A) { const r = ans[a.i]; showAnswers(a, r); showBox(a, null);
+    if (r.seen >= THRESH) { let hit = -1; if (r.box) { showBox(a, r.box); hit = boxPlinth(a, r.box); }
+      if (hit === TARGET && !winner) { winner = a; continue; }
+      a.alarms++; alarm = true; if (hit >= 0 && hit !== TARGET && !checked.has(hit)) { checked.add(hit); dimPlinth(hit, 0.3); } showAnswers(a, r);
+      say(a.name + ': JEV thought it saw the logo. ' + (r.box ? 'It was a lookalike.' : 'It could not point to where.')); } }
+  if (winner) { found = true; say(winner.name + ' · JEV: “That one.” Logo found in ' + roundN + ' steps each.'); drawMap(); await sleep(instant ? 0 : 1200 / speed);
+    for (const a of A) showBox(a, null);
+    const t = P[TARGET], p = winner.pos, th = Math.atan2(t.x - p.x, -(t.z - p.z)), d = Math.max(0, Math.hypot(t.x - p.x, t.z - p.z) - 1.5);
+    const o = { x: p.x + Math.sin(th) * d, z: p.z - Math.cos(th) * d }; pushOut(o); await moveTo(winner, { x: o.x, z: o.z, th: Math.atan2(t.x - o.x, -(t.z - o.z)) }); drawMap(); await celebrate(); return true; }
+  if (alarm) { await sleep(instant ? 0 : CLIP && roundN < ALARM_HOLD ? 650 : 900 / speed); for (const a of A) showBox(a, null); } else say('');
+  await Promise.all(A.map((a) => moveTo(a, ans[a.i].pos || advance(a.pos, ans[a.i].go.choice)))); drawMap(); return false; }
+
+function setSpeed(v) { speed = v; document.querySelectorAll('[data-s]').forEach((x) => x.classList.toggle('on', +x.dataset.s === v)); }
+const CS = (Q.get('clip') || '').split(',').map(Number), ALARM_HOLD = CS[1] || 30;
+const clipSpeed = (n) => n < (CS[0] || 3) ? 1 : n < (CS[1] || 30) ? 4 : 16;
+async function hunt() { const steps = []; let end = 'gave up after ' + MAX_STEPS + ' steps';
+  for (let n = 0; n < MAX_STEPS; n++) { let ans;
+    if (CLIP) setSpeed(clipSpeed(n));
+    if (run) { ans = run.steps[n]; if (!ans) { end = run.end; break; } }
+    else { const frames = A.map((a) => frame(a));
+      const rs = await Promise.all(frames.map((f) => fetch('/jev-step', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ frame: f, model: MODEL, three: true }) })));
+      ans = await Promise.all(rs.map((r) => r.json())); const bad = ans.find((x) => x.error); if (bad) { say('JEV could not answer: ' + bad.error); return; } }
+    const done = await applyRound(ans);
+    steps.push(ans.map((r, i) => ({ seen: r.seen, go: r.go, box: r.box, pos: done ? undefined : { x: +A[i].pos.x.toFixed(3), z: +A[i].pos.z.toFixed(3), th: +A[i].pos.th.toFixed(4) } })));
+    if (done) { end = 'found'; break; }
+    if (!run) { let jam = false; for (const a of A) { const t = a.trail, k = t.length - 1; a.jam = k >= 2 && Math.hypot(t[k][0] - t[k - 2][0], t[k][1] - t[k - 2][1]) < 0.3 ? (a.jam || 0) + 1 : 0; if (a.jam >= 8) jam = true; } if (jam) { end = 'stuck going back and forth at step ' + (n + 1); break; } } }
+  if (!run) { const out = { recorded: new Date().toISOString(), model: MODEL, threshold: THRESH, choices: 'left, straight, right', end, winner: winner ? winner.i : null, falseAlarms: A.map((a) => a.alarms), seen: seenSet.size, steps };
+    await fetch('/save-run?page=jev-forest-two-k8d3', { method: 'POST', body: JSON.stringify(out) }); say((end === 'found' ? winner.name + ' found the logo in ' + roundN + ' steps each' : 'Not found: ' + end) + '. Run saved.'); }
+  else if (end !== 'found') say('This run ended without finding the logo (' + end + ').');
+  window.__done = true; }
+
+// ---------- intro: title, HALF PRICE flash, Diogo copies himself, then both set off ----------
+$('#modeNote').textContent = LIVE ? 'Live mode: every step is a real call to JEV through the local recorder.'
+  : run ? 'A replay of a real run on ' + run.model + ', recorded ' + new Date(run.recorded).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) + '. Every decision is the one JEV made.'
+  : 'No JEV run has been recorded yet.';
+$('#sModel').textContent = run ? run.model : MODEL;
+const HOME = { ...STARTS[0] }; A[1].hidden = true; let dup = 0;          // dup 0..1: how far the copy has stepped out
+function introPose() { A[0].hero.position.set(HOME.x, 0, HOME.z - 0.55 * dup); A[1].hero.position.set(HOME.x, 0, HOME.z + 0.55 * dup); for (const a of A) a.hero.rotation.y = Math.PI - HOME.th; }
+function loop(t) {
+  if (mode === 'intro') { const a = Math.sin(t * 0.0005) * 0.35; cine.fov = 50; cine.updateProjectionMatrix(); cine.position.set(HOME.x + 3.4 * Math.cos(a), 1.75, HOME.z + 3.4 * Math.sin(a) + 1.1); cine.lookAt(HOME.x, 1.2, HOME.z + 1.1); introPose(); renderOne(cine, null); }
+  else if (mode === 'dup') { cine.fov = 42; cine.updateProjectionMatrix(); cine.position.set(HOME.x + 3.3, 1.6, HOME.z); cine.lookAt(HOME.x, 1.25, HOME.z); introPose(); renderOne(cine, null); }
+  else if (mode === 'cheer') { if (cheer) { const u = (t - cheer) / 1000, c = cheerCam(Math.sin(u * 0.35) * 0.45); cine.position.copy(c.p); cine.lookAt(c.l); winner.hero.position.y = Math.abs(Math.sin(u * 5)) * 0.13 * Math.max(0, 1 - u / 6); } renderOne(cine, null); }
+  else renderSplit();
+  requestAnimationFrame(loop); }
+function resize() { const r = canvas.getBoundingClientRect(); renderer.setSize(r.width, r.height, false); }
+addEventListener('resize', resize); resize(); requestAnimationFrame(loop);
+
+async function begin() { if (mode !== 'intro') return; mode = 'dup'; $('#intro').style.display = 'none'; const sp = speed; speed = 1;
+  if (!instant) { const f = $('#flash'); for (let k = 0; k < 4; k++) { f.style.display = 'flex'; await sleep(330); f.style.display = 'none'; await sleep(150); }
+    $('#cap').textContent = 'So Diogo brings a copy.'; $('#cap').style.display = 'block'; await sleep(350);
+    A[1].hidden = false; await tween(700, (t) => { dup = t; }); await sleep(1500); $('#cap').textContent = 'Opposite sides. Go.'; await sleep(900); $('#cap').style.display = 'none'; }
+  A[1].hidden = false; speed = sp; A.forEach((a) => setCam(a)); mode = 'hunt'; document.body.classList.add('split');
+  for (const a of A) { dropCrumb(a.pos.x, a.pos.z, a.pos.th); markSeen(a); } drawMap();
+  if (run || LIVE) hunt(); else say('No recorded run yet.'); }
+$('#bStart').onclick = begin;
+$('#bPlay').onclick = () => { paused = !paused; $('#bPlay').textContent = paused ? 'Play' : 'Pause'; };
+for (const b of document.querySelectorAll('[data-s]')) b.onclick = () => setSpeed(+b.dataset.s);
+if (Q.has('auto')) begin();
+if (CLIP) setTimeout(begin, 5000);
+window.__jev = { A, frame, boxPlinth, P, TARGET, setCam, set dup(v) { dup = v; A[1].hidden = false; }, set mode(m) { mode = m; } };
+</script>
+</body>
+</html>

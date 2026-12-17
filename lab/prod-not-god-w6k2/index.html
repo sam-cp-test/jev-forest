@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Where's Prod?</title>
+<style>
+  :root { --pink:#ff1e8c; --ink:#0a0e1f; --soft:#f6d9e8; --dim:#b79aa9; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; background:var(--ink); color:var(--soft);
+    font:16px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; }
+  #stage { position:relative; width:100%; max-width:calc(100vh * 16 / 9); margin:0 auto; aspect-ratio:16/9; background:#000; overflow:hidden; container-type:inline-size; }
+  canvas#gl { display:block; width:100%; height:100%; }
+  .panel { position:absolute; background:rgba(12,9,11,.8); border:1px solid rgba(255,30,140,.4); border-radius:1cqw; padding:1.2cqw 1.4cqw; }
+  #hud { left:1.4cqw; top:1.4cqw; width:31cqw; font-size:1.9cqw; }
+  #hud h2 { margin:0 0 .6cqw; font-size:1.6cqw; letter-spacing:.08em; text-transform:uppercase; color:var(--pink); }
+  .row { display:grid; grid-template-columns:10.5cqw 1fr 5cqw; gap:.8cqw; align-items:center; margin:.35cqw 0; }
+  .bar { height:1cqw; background:rgba(255,255,255,.12); border-radius:.5cqw; overflow:hidden; }
+  .bar i { display:block; height:100%; width:0; background:var(--pink); transition:width .2s; }
+  .row.pick span:first-child { color:#fff; font-weight:700; }
+  .row b { text-align:right; font-weight:500; font-variant-numeric:tabular-nums; }
+  #stats { margin-top:.9cqw; padding-top:.9cqw; border-top:1px solid rgba(255,255,255,.14); font-size:1.7cqw; color:var(--dim); }
+  #stats b { color:var(--soft); font-variant-numeric:tabular-nums; }
+  #map { right:1.4cqw; top:1.4cqw; padding:.7cqw; }
+  #map canvas { display:block; width:27cqw; height:15.12cqw; border-radius:.6cqw; }
+  #boxmark { position:absolute; border:.3cqw solid #fff; border-radius:.5cqw; display:none; pointer-events:none; box-shadow:0 0 0 2px rgba(0,0,0,.6); }
+  #say { left:1.4cqw; bottom:1.4cqw; max-width:58%; font-size:2.5cqw; font-weight:600; color:#fff; }
+  #intro { inset:0; border:0; border-radius:0; background:linear-gradient(90deg,rgba(12,9,11,.94) 0,rgba(12,9,11,.8) 50%,rgba(12,9,11,0) 78%);
+    display:flex; flex-direction:column; justify-content:center; padding:0 4.5cqw; }
+  #intro > * { max-width:56cqw; }
+  #intro h1 { margin:0 0 1.6cqw; font-size:4.6cqw; line-height:1.08; color:#fff; }
+  #intro ul { margin:0 0 1.4cqw; padding:0; list-style:none; font-size:2.45cqw; line-height:1.3; color:#fff; }
+  #intro li { margin:0 0 1cqw; padding-left:2.4cqw; position:relative; }
+  #intro li::before { content:""; position:absolute; left:0; top:.95cqw; width:1.1cqw; height:1.1cqw; border-radius:50%; background:var(--pink); }
+  #intro h1 img { height:9cqw; vertical-align:middle; margin-left:2cqw; border-radius:.8cqw; image-rendering:pixelated; }
+  #intro p { margin:0 0 1.4cqw; color:var(--dim); font-size:1.7cqw; }
+  button { font:inherit; color:#fff; background:var(--pink); border:0; border-radius:.9cqw; padding:1cqw 2cqw; cursor:pointer; font-weight:700; font-size:2.2cqw; }
+  button.ghost { background:transparent; border:1px solid rgba(255,255,255,.3); font-weight:500; padding:.4cqw 1cqw; font-size:1.5cqw; }
+  button.ghost.on { border-color:var(--pink); color:var(--pink); }
+  #controls { right:1.4cqw; bottom:1.4cqw; display:none; gap:.7cqw; align-items:center; font-size:1.5cqw; padding:.8cqw 1cqw; }
+  #note { max-width:calc(100vh * 16 / 9); margin:0 auto; padding:18px 20px 40px; color:var(--soft); font-size:clamp(17px,2.1vw,24px); line-height:1.4; }
+  #note ul { margin:0; padding-left:1.2em; } #note li { margin:0 0 .5em; } #note li::marker { color:var(--pink); }
+  #note b { color:#fff; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="gl"></canvas>
+  <div id="boxmark"></div>
+  <div id="hud" class="panel" hidden>
+    <h2>JEV decides</h2>
+    <div class="row" data-k="left"><span>Left</span><div class="bar"><i></i></div><b>–</b></div>
+    <div class="row" data-k="straight"><span>Straight</span><div class="bar"><i></i></div><b>–</b></div>
+    <div class="row" data-k="right"><span>Right</span><div class="bar"><i></i></div><b>–</b></div>
+    <div class="row" data-k="turn_around"><span>Turn back</span><div class="bar"><i></i></div><b>–</b></div>
+    <div class="row" data-k="seen" style="margin-top:.8cqw"><span>Prod?</span><div class="bar"><i></i></div><b>–</b></div>
+    <div id="stats">Step <b id="sStep">0</b> · checked <b id="sSeen">0</b> of <b id="sAll">0</b><br>False alarms <b id="sFalse">0</b></div>
+  </div>
+  <div id="map" class="panel" hidden><canvas width="500" height="280"></canvas></div>
+  <div id="say" class="panel" hidden></div>
+  <div id="controls" class="panel">
+    <button class="ghost" id="bPlay">Pause</button>
+    <span>Speed</span>
+    <button class="ghost" data-s="1">1×</button><button class="ghost on" data-s="4">4×</button><button class="ghost" data-s="16">16×</button>
+  </div>
+  <div id="intro" class="panel">
+    <h1>Where's Prod?<img id="prodRef" alt="Prod: a blocky worker in a yellow hard hat and orange hi-vis vest"></h1>
+    <ul>
+      <li>“We build Prod, not God.”</li>
+      <li><span id="nGods"></span> tech gods, floating about and doing nothing. One Prod, in a hard hat, doing the work.</li>
+      <li>Diogo walks the crowd. JEV is his eyes: one first-person picture per step, then left, straight or right.</li>
+      <li>Figures he has checked fade to grey.</li>
+    </ul>
+    <p id="modeNote"></p>
+    <div><button id="bStart">Start the hunt</button></div>
+  </div>
+</div>
+<div id="note"></div>
+
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
+
+const Q = new URLSearchParams(location.search);
+const LIVE = Q.has('live'), CLIP = Q.has('clip'), MAX_STEPS = +(Q.get('max') || 400);
+const WX = 64, WZ = 40, SPACING = 2.6, FR = 0.34;      // field size, crowd spacing, figure footprint radius
+const EYE = 1.55, PITCH = -0.1, FOV = 78, BODY = 0.25, STEP = 2.2, TURN = 40 * Math.PI / 180, CHECK_R = +(Q.get('r') || 5.5);
+const $ = (s) => document.querySelector(s);
+
+// seeded random, so the crowd is identical on every load (a replay depends on it)
+let seed = 20261215; const rnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const pick = (a) => a[rnd() * a.length | 0];
+
+// ---------- the crowd: where everyone stands ----------
+const P = [];
+for (let tries = 0; tries < 60000 && P.length < 420; tries++) { const x = 1.2 + rnd() * (WX - 2.4), z = 1.2 + rnd() * (WZ - 2.4);
+  if (P.every((p) => Math.hypot(p.x - x, p.z - z) > SPACING)) P.push({ x, z, r: FR }); }
+const start = { x: 5, z: 6, th: 2.0 };
+const TARGET = P.reduce((b, p, i) => Math.hypot(p.x - WX * 0.74, p.z - WZ * 0.66) < Math.hypot(P[b].x - WX * 0.74, P[b].z - WZ * 0.66) ? i : b, 0);
+$('#sAll').textContent = P.length; $('#nGods').textContent = P.length - 1;
+
+// ---------- drawing the cutouts (16 x 28 blocks each, on a shared sheet) ----------
+const U = 6, GW = 18, GH = 30, CW = GW * U, CH = GH * U, COLS = 21, ROWS = Math.ceil(P.length / COLS);
+const sheet = document.createElement('canvas'); sheet.width = COLS * CW; sheet.height = ROWS * CH; const sg = sheet.getContext('2d');
+const SKIN = ['#f1c7a3', '#e0a77e', '#b97a55', '#8a5a3c', '#f6dcc4'], ROBE = ['#ffffff', '#f4efe0', '#e9e4ff', '#dff1ff', '#fff3c4', '#f1f1f1', '#e8d9ff'];
+function drawGod(g, lookalike) { const B = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect((x + 1) * U, (y + 1) * U, w * U, h * U); };
+  const skin = pick(SKIN), robe = lookalike ? pick(['#f08a1d', '#f39a2b', '#e8a01f']) : pick(ROBE), trim = pick(['#e8b923', '#d4a017', '#9ad7ff', '#c9a0ff', '#e8b923']);
+  const arms = pick(['out', 'out', 'up', 'down']), base = pick(['cloud', 'cloud', 'cloud', 'pedestal']), top = lookalike ? 'crown' : pick(['halo', 'halo', 'halo', 'crown', 'rays', 'none']);
+  // what they float on
+  if (base === 'cloud') { B(1, 25, 14, 2, '#ffffff'); B(3, 24, 4, 1, '#ffffff'); B(9, 24, 5, 1, '#ffffff'); B(0, 26, 3, 1, '#ffffff'); B(13, 26, 3, 1, '#ffffff'); B(2, 27, 12, 1, '#dfe9f5'); }
+  else { B(3, 24, 10, 1, '#c9c9d1'); B(4, 25, 8, 2, '#a9a9b4'); B(3, 27, 10, 1, '#c9c9d1'); }
+  // robe
+  B(4, 9, 8, 9, robe); B(3, 18, 10, 6, robe); B(4, 23, 8, 1, trim); B(7, 9, 2, 14, trim); if (rnd() < 0.4) B(4, 14, 8, 1, trim);
+  if (arms === 'out') { B(0, 9, 4, 2, robe); B(12, 9, 4, 2, robe); B(0, 11, 2, 2, robe); B(14, 11, 2, 2, robe); B(0, 8, 1, 1, skin); B(15, 8, 1, 1, skin); }
+  else if (arms === 'up') { B(2, 3, 2, 8, robe); B(12, 3, 2, 8, robe); B(2, 2, 2, 1, skin); B(12, 2, 2, 1, skin); }
+  else { B(2, 9, 2, 8, robe); B(12, 9, 2, 8, robe); B(2, 17, 2, 1, skin); B(12, 17, 2, 1, skin); }
+  // head
+  B(5, 3, 6, 6, skin); const eye = pick(['#7df9ff', '#ffffff', '#2a1a14', '#7df9ff']); B(6, 5, 1, 1, eye); B(9, 5, 1, 1, eye);
+  if (rnd() < 0.6) { const bd = pick(['#ffffff', '#d9d9d9', '#bcbcbc']); B(5, 7, 6, 2, bd); B(6, 9, 4, 2, bd); B(7, 11, 2, 1, bd); } else B(7, 7, 2, 1, '#8a4b3a');
+  if (rnd() < 0.25) B(7, 3, 2, 1, '#7df9ff');                                   // third eye
+  if (top === 'halo') { B(5, 0, 6, 1, '#ffd84a'); B(4, 1, 1, 1, '#ffd84a'); B(11, 1, 1, 1, '#ffd84a'); B(5, 2, 6, 1, '#ffd84a'); B(5, 1, 6, 1, 'rgba(0,0,0,0)'); }
+  else if (top === 'crown') { B(5, 2, 6, 1, '#f2c21a'); B(5, 1, 1, 1, '#f2c21a'); B(7, 1, 2, 1, '#f2c21a'); B(10, 1, 1, 1, '#f2c21a'); if (lookalike) B(4, 3, 8, 1, '#f2c21a'); }
+  else if (top === 'rays') { for (const [x, y] of [[4, 2], [6, 1], [8, 0], [9, 1], [11, 2], [3, 4], [12, 4]]) B(x, y, 1, 1, '#ffd84a'); }
+  if (!lookalike && rnd() < 0.3) { const x = arms === 'up' ? 13 : 14; for (const [dx, y] of [[1, 2], [0, 3], [1, 4], [0, 5], [1, 6], [0, 7]]) B(x + dx, y, 1, 1, '#ffe14d'); }   // lightning bolt
+}
+function drawProd(g) { const B = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect((x + 1) * U, (y + 1) * U, w * U, h * U); };
+  B(5, 1, 6, 2, '#ffd21f'); B(6, 0, 4, 1, '#ffd21f'); B(4, 3, 8, 1, '#e6b800');                 // hard hat and brim
+  B(5, 4, 6, 5, '#e0a77e'); B(6, 6, 1, 1, '#2a1a14'); B(9, 6, 1, 1, '#2a1a14'); B(7, 8, 2, 1, '#8a4b3a');
+  B(2, 9, 2, 7, '#1f2f4f'); B(12, 9, 2, 7, '#1f2f4f'); B(2, 16, 2, 1, '#e0a77e'); B(12, 16, 2, 1, '#e0a77e');   // sleeves and hands
+  B(4, 9, 8, 8, '#ff6a00'); B(4, 10, 8, 1, '#f4f4c8'); B(4, 15, 8, 1, '#f4f4c8'); B(7, 9, 2, 1, '#1f2f4f');    // hi-vis vest with reflective bands
+  g.fillStyle = '#ffffff'; g.font = `900 ${U * 3.1}px ui-sans-serif,system-ui,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('PROD', 9 * U, 13.6 * U);
+  B(4, 17, 8, 1, '#3a3a3a'); B(4, 18, 4, 7, '#26344f'); B(8, 18, 4, 7, '#26344f'); B(7.8, 19, 0.4, 6, '#101826');     // belt and trousers
+  B(3, 25, 5, 2, '#111111'); B(8, 25, 5, 2, '#111111');                                          // boots, on the ground
+  B(12, 18, 4, 3, '#c81e1e'); B(13, 17, 2, 1, '#7a1010'); B(12, 19, 4, 0.5, '#7a1010');              // toolbox
+}
+const tmp = document.createElement('canvas'); tmp.width = CW; tmp.height = CH; const tg = tmp.getContext('2d');
+const sil = document.createElement('canvas'); sil.width = CW; sil.height = CH; const lg = sil.getContext('2d');
+P.forEach((p, i) => { tg.clearRect(0, 0, CW, CH); tg.imageSmoothingEnabled = false;
+  if (i === TARGET) drawProd(tg); else drawGod(tg, rnd() < 0.07);
+  lg.globalCompositeOperation = 'source-over'; lg.clearRect(0, 0, CW, CH); lg.drawImage(tmp, 0, 0); lg.globalCompositeOperation = 'source-in'; lg.fillStyle = '#fbf7ee'; lg.fillRect(0, 0, CW, CH);
+  const ox = (i % COLS) * CW, oy = (i / COLS | 0) * CH, e = U * 0.7;      // cream card edge round each figure, like a cutout
+  for (const [dx, dy] of [[-e, 0], [e, 0], [0, -e], [0, e], [-e, -e], [e, -e], [-e, e], [e, e]]) sg.drawImage(sil, ox + dx, oy + dy);
+  sg.drawImage(tmp, ox, oy); });
+{ const c = document.createElement('canvas'); c.width = CW * 4; c.height = CH * 4; const g = c.getContext('2d'); g.fillStyle = '#1a2140'; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingEnabled = false; g.drawImage(sheet, (TARGET % COLS) * CW, (TARGET / COLS | 0) * CH, CW, CH, 0, 0, CW * 4, CH * 4); window.__ref = c.toDataURL('image/png'); $('#prodRef').src = window.__ref; }
+
+let run = null;
+if (!LIVE) { try { const r = await fetch('run.json'); if (r.ok) run = await r.json(); } catch {} }
+
+// ---------- scene ----------
+const canvas = $('#gl');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0d1226); scene.fog = new THREE.Fog(0x0d1226, 16, 46);
+const camera = new THREE.PerspectiveCamera(FOV, 16 / 9, 0.05, 90); camera.rotation.order = 'YXZ';
+scene.add(new THREE.HemisphereLight(0xffffff, 0x20203a, 1.7));
+const sun = new THREE.DirectionalLight(0xffffff, 1.3); sun.position.set(3, 6, 4); scene.add(sun);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(WX + 80, WZ + 80), new THREE.MeshBasicMaterial({ color: 0x1a2140 }));
+ground.rotation.x = -Math.PI / 2; ground.position.set(WX / 2, 0, WZ / 2); scene.add(ground);
+{ const wm = new THREE.MeshLambertMaterial({ color: 0x8b8fa3 }), m = 1.6, H = 3.6;
+  for (const [w, d, x, z] of [[WX + 2 * m + 1, 0.5, WX / 2, -m], [WX + 2 * m + 1, 0.5, WX / 2, WZ + m], [0.5, WZ + 2 * m + 1, -m, WZ / 2], [0.5, WZ + 2 * m + 1, WX + m, WZ / 2]]) {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(w, H, d), wm); b.position.set(x, H / 2, z); scene.add(b); } }
+
+const tex = new THREE.CanvasTexture(sheet); tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = THREE.NearestFilter; tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+const FH = 1.85, FW = FH * GW / GH;                              // cutout size in the world
+const matLive = new THREE.MeshBasicMaterial({ map: tex, alphaTest: 0.5, side: THREE.DoubleSide });
+const matDone = new THREE.MeshBasicMaterial({ map: tex, alphaTest: 0.5, side: THREE.DoubleSide, color: 0x565a66 });   // checked: faded to grey
+const matFalse = new THREE.MeshBasicMaterial({ map: tex, alphaTest: 0.5, side: THREE.DoubleSide, color: 0x7a2f3a });  // a false alarm: faded red
+const figs = P.map((p, i) => { const geo = new THREE.PlaneGeometry(FW, FH); const u0 = (i % COLS) / COLS, v1 = 1 - (i / COLS | 0) / ROWS, u1 = u0 + 1 / COLS, v0 = v1 - 1 / ROWS;
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute([u0, v1, u1, v1, u0, v0, u1, v0], 2));
+  const m = new THREE.Mesh(geo, matLive); m.position.set(p.x, FH / 2, p.z); scene.add(m);
+  const st = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.05, 12), new THREE.MeshLambertMaterial({ color: 0xcdb892 })); st.position.set(p.x, 0.025, p.z); scene.add(st);
+  return m; });
+function faceCamera() { for (const m of figs) m.rotation.y = Math.atan2(camera.position.x - m.position.x, camera.position.z - m.position.z); }
+
+// breadcrumbs: small white JEV marks on the ground
+const logoImg = new Image(); await new Promise((ok, no) => { logoImg.onload = ok; logoImg.onerror = no; logoImg.src = 'jev-logo.png'; });
+const mc = document.createElement('canvas'); mc.width = mc.height = 128;
+{ const g = mc.getContext('2d'); g.drawImage(logoImg, 0, 0, 128, 128); const d = g.getImageData(0, 0, 128, 128);
+  for (let i = 0; i < d.data.length; i += 4) { const dark = d.data[i] < 120; d.data[i] = d.data[i + 1] = d.data[i + 2] = 255; d.data[i + 3] = dark ? 255 : 0; }
+  g.putImageData(d, 0, 0); }
+const crumbGeo = new THREE.PlaneGeometry(0.42, 0.42); crumbGeo.rotateX(-Math.PI / 2);
+const crumbs = new THREE.InstancedMesh(crumbGeo, new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(mc), transparent: true, fog: false }), 2000);
+crumbs.count = 0; crumbs.frustumCulled = false; scene.add(crumbs);
+const M4 = new THREE.Matrix4();
+function dropCrumb(x, z, th) { if (crumbs.count >= 2000) return; M4.makeRotationY(-th); M4.setPosition(x, 0.02, z); crumbs.setMatrixAt(crumbs.count++, M4); crumbs.instanceMatrix.needsUpdate = true; }
+
+// Diogo (plain boxes, pink hair and jacket)
+const hero = new THREE.Group();
+const bx = (w, h, d, col, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: col })); m.position.set(x, y, z); hero.add(m); return m; };
+bx(0.2, 0.75, 0.22, 0x1c1a1d, -0.11, 0.375, 0); bx(0.2, 0.75, 0.22, 0x1c1a1d, 0.11, 0.375, 0);
+bx(0.44, 0.62, 0.24, 0x3a3a3d, 0, 1.06, 0);
+bx(0.15, 0.62, 0.27, 0xf0489a, -0.16, 1.06, 0); bx(0.15, 0.62, 0.27, 0xf0489a, 0.16, 1.06, 0);
+bx(0.46, 0.62, 0.06, 0xf0489a, 0, 1.06, -0.105);
+const arms = [-1, 1].map((sd) => { const g = new THREE.Group(); g.position.set(sd * 0.32, 1.37, 0); hero.add(g); return g; });
+{ const mk = (w, h, d, col, y) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: col })); m.position.y = y; return m; };
+  for (const g of arms) g.add(mk(0.17, 0.6, 0.22, 0xf0489a, -0.3), mk(0.17, 0.12, 0.22, 0xe8b08c, -0.66)); }
+function setArms(t) { arms.forEach((g, i) => { g.rotation.x = -Math.PI * 0.94 * t; g.rotation.z = (i ? 1 : -1) * 0.28 * t; }); }
+bx(0.4, 0.4, 0.4, 0xe8b08c, 0, 1.58, 0); bx(0.44, 0.12, 0.44, 0xe0358a, 0, 1.8, 0); bx(0.44, 0.3, 0.1, 0xe0358a, 0, 1.66, -0.19);
+bx(0.07, 0.07, 0.02, 0x2a1a14, -0.09, 1.6, 0.205); bx(0.07, 0.07, 0.02, 0x2a1a14, 0.09, 1.6, 0.205);
+scene.add(hero);
+
+// ---------- walking ----------
+function pushOut(o) { for (let it = 0; it < 3; it++) for (const p of P) { const dx = o.x - p.x, dz = o.z - p.z, d = Math.hypot(dx, dz), m = p.r + BODY;
+    if (d < m) { const s = d > 1e-6 ? (m - d) / d : 0; o.x += dx * s || 0.01; o.z += dz * s; } }
+  o.x = Math.min(WX + 1, Math.max(-1, o.x)); o.z = Math.min(WZ + 1, Math.max(-1, o.z)); }
+function walk(pos, th) { const o = { x: pos.x, z: pos.z }; for (let i = 0; i < 44; i++) { o.x += Math.sin(th) * STEP / 44; o.z -= Math.cos(th) * STEP / 44; pushOut(o); }
+  return { x: o.x, z: o.z, th, d: Math.hypot(o.x - pos.x, o.z - pos.z) }; }
+// JEV picks the heading; if the body is blocked head-on it sidesteps round the obstacle, keeping the heading it was given
+function advance(pos, act) { const th = pos.th + (act === 'left' ? -TURN : act === 'right' ? TURN : act === 'turn_around' ? Math.PI : 0);
+  let best = walk(pos, th); if (best.d < STEP * 0.6) for (const off of [0.35, -0.35, 0.7, -0.7, 1.05, -1.05]) { const w = walk(pos, th + off); if (w.d > best.d + 0.05) best = w; if (best.d >= STEP * 0.6) break; }
+  return { x: best.x, z: best.z, th }; }
+function setCam(x, z, th) { camera.position.set(x, EYE, z); camera.rotation.set(PITCH, -th, 0); }
+
+pushOut(start);
+let pos = { ...start }, mode = 'intro', stepN = 0, falseAlarms = 0, speed = 4, paused = false, found = false;
+const seenSet = new Set(), trail = [[pos.x, pos.z]], flagged = new Set();
+hero.position.set(pos.x, 0, pos.z); hero.rotation.y = Math.PI - pos.th;
+
+// where each figure sits in the current view: fractions of the picture, nearest first
+const V3 = new THREE.Vector3();
+function inView() { camera.updateMatrixWorld(); const out = [], rx = Math.cos(pos.th), rz = Math.sin(pos.th);
+  P.forEach((p, i) => { const d = Math.hypot(p.x - camera.position.x, p.z - camera.position.z); if (d > 40) return;
+    V3.set(p.x, FH / 2, p.z).project(camera); if (V3.z >= 1 || V3.z <= -1) return; const cx = V3.x, cy = V3.y;
+    V3.set(p.x, FH, p.z).project(camera); const top = V3.y; V3.set(p.x, 0, p.z).project(camera); const bot = V3.y;
+    V3.set(p.x + rx * FW / 2, FH / 2, p.z + rz * FW / 2).project(camera); const hw = Math.abs(V3.x - cx);
+    out.push({ i, d, l: (cx - hw + 1) / 2, r: (cx + hw + 1) / 2, t: (1 - top) / 2, b: (1 - bot) / 2, cx: (cx + 1) / 2, cy: (1 - cy) / 2 }); });
+  return out.sort((a, b) => a.d - b.d); }
+// a figure counts as checked once it is close, in frame, and not hidden behind a nearer one
+function markSeen() { const v = inView(); v.forEach((f, k) => { if (seenSet.has(f.i) || f.d > CHECK_R || f.cx < 0.06 || f.cx > 0.94 || f.t < 0) return;
+    for (let j = 0; j < k; j++) { const n = v[j]; if (f.cx > n.l + 0.01 && f.cx < n.r - 0.01 && n.b > f.cy) return; }
+    seenSet.add(f.i); if (!flagged.has(f.i) && !(f.i === TARGET && found)) figs[f.i].material = matDone; });
+  $('#sSeen').textContent = seenSet.size; }
+// which figure fills most of a box JEV drew?
+function boxFigure(b) { const v = inView(), n = new Map();
+  for (let i = 0; i < 7; i++) for (let j = 0; j < 7; j++) { const x = b.left + (b.right - b.left) * (i + 0.5) / 7, y = b.top + (b.bottom - b.top) * (j + 0.5) / 7;
+    const h = v.find((f) => x > f.l && x < f.r && y > f.t && y < f.b); if (h) n.set(h.i, (n.get(h.i) || 0) + 1); }
+  let best = -1, c = 0; for (const [k, val] of n) if (val > c) { c = val; best = k; } return best; }
+
+// ---------- HUD ----------
+function showAnswers(a) { const pr = a.go ? a.go.probabilities : {};
+  for (const el of document.querySelectorAll('#hud .row')) { const k = el.dataset.k, v = k === 'seen' ? a.seen : pr[k];
+    el.querySelector('i').style.width = v == null ? '0' : (v * 100).toFixed(0) + '%'; el.querySelector('b').textContent = v == null ? '–' : (v * 100).toFixed(0) + '%';
+    el.classList.toggle('pick', !!a.go && a.go.choice === k); }
+  $('#sStep').textContent = stepN; $('#sFalse').textContent = falseAlarms; }
+function say(t) { const el = $('#say'); el.hidden = !t; el.textContent = t || ''; }
+function showBox(b) { const el = $('#boxmark'); if (!b) { el.style.display = 'none'; return; }
+  Object.assign(el.style, { display: 'block', left: b.left * 100 + '%', top: b.top * 100 + '%', width: (b.right - b.left) * 100 + '%', height: (b.bottom - b.top) * 100 + '%' }); }
+const mapC = $('#map canvas'), mg = mapC.getContext('2d');
+function drawMap() { const s = 500 / WX, oy = (280 - WZ * s) / 2; mg.fillStyle = '#141a33'; mg.fillRect(0, 0, 500, 280);
+  P.forEach((p, i) => { mg.fillStyle = flagged.has(i) ? '#c2475a' : seenSet.has(i) ? '#5b6072' : '#f3e7b0'; mg.fillRect(p.x * s - 2.5, oy + p.z * s - 2.5, 5, 5); });
+  mg.strokeStyle = '#ff5fb0'; mg.lineWidth = 2; mg.beginPath(); trail.forEach(([x, z], i) => i ? mg.lineTo(x * s, oy + z * s) : mg.moveTo(x * s, oy + z * s)); mg.stroke();
+  mg.fillStyle = '#ff1e8c'; mg.beginPath(); mg.arc(pos.x * s, oy + pos.z * s, 5, 0, 7); mg.fill();
+  if (found) { mg.fillStyle = '#ff6a00'; mg.fillRect(P[TARGET].x * s - 5, oy + P[TARGET].z * s - 5, 10, 10); mg.strokeStyle = '#fff'; mg.lineWidth = 2; mg.strokeRect(P[TARGET].x * s - 8, oy + P[TARGET].z * s - 8, 16, 16); } }
+
+// ---------- animation ----------
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const instant = Q.has('fast');
+async function tween(ms, fn) { if (instant) { fn(1); return; } const t0 = performance.now(); ms /= speed;
+  for (;;) { while (paused) await sleep(80); const t = Math.min(1, (performance.now() - t0) / ms); fn(t * t * (3 - 2 * t)); if (t >= 1) return; await new Promise(requestAnimationFrame); } }
+async function moveTo(next) { const a = { ...pos }; let dth = next.th - a.th; while (dth > Math.PI) dth -= 2 * Math.PI; while (dth < -Math.PI) dth += 2 * Math.PI;
+  if (Math.abs(dth) > 0.01) await tween(260 + 200 * Math.abs(dth), (t) => setCam(a.x, a.z, a.th + dth * t));
+  await tween(520, (t) => setCam(a.x + (next.x - a.x) * t, a.z + (next.z - a.z) * t, next.th));
+  pos = { ...next }; setCam(pos.x, pos.z, pos.th); dropCrumb(pos.x, pos.z, pos.th); trail.push([pos.x, pos.z]); markSeen(); drawMap(); }
+function frame() { faceCamera(); renderer.render(scene, camera); const c = document.createElement('canvas'); c.width = 960; c.height = 540;
+  c.getContext('2d').drawImage(canvas, 0, 0, 960, 540); return c.toDataURL('image/jpeg', 0.88); }
+
+// found: the camera pulls back out of Diogo's head and his arms go up
+let cheer = null;
+function cheerCam(sway) { const th = pos.th + sway, fx = Math.sin(th), fz = -Math.cos(th);
+  return { p: new THREE.Vector3(pos.x - fx * 2.6 + -fz * 2.2, 2.3, pos.z - fz * 2.6 + fx * 2.2), l: new THREE.Vector3(pos.x + Math.sin(pos.th) * 0.9, 1.05, pos.z - Math.cos(pos.th) * 0.9) }; }
+async function celebrate() { hero.position.set(pos.x, 0, pos.z); hero.rotation.y = Math.PI - pos.th; setArms(0);
+  const from = camera.position.clone(), fq = camera.quaternion.clone(), c = cheerCam(0);
+  camera.position.copy(c.p); camera.lookAt(c.l); const tq = camera.quaternion.clone(); camera.position.copy(from); camera.quaternion.copy(fq);
+  const sp = speed; speed = 1;
+  await tween(1500, (t) => { camera.position.lerpVectors(from, c.p, t); camera.quaternion.slerpQuaternions(fq, tq, t); if (t > 0.12) hero.visible = true; });
+  await tween(450, (t) => setArms(t)); speed = sp; hero.visible = true; setArms(1); cheer = performance.now(); }
+
+// one step given JEV's answers (live or replayed). Returns true when the hunt is over.
+async function applyAnswers(a) { stepN++; showAnswers(a); showBox(null);
+  if (a.seen >= 0.5) {
+    let hit = -1; if (a.box) { showBox(a.box); hit = boxFigure(a.box); }
+    if (hit === TARGET) { found = true; figs[TARGET].material = matLive; say('JEV: “That one.” Diogo found Prod on step ' + stepN + '.'); await sleep(instant ? 0 : 1200 / speed); showBox(null);
+      const t = P[TARGET], th = Math.atan2(t.x - pos.x, -(t.z - pos.z)), d = Math.max(0, Math.hypot(t.x - pos.x, t.z - pos.z) - 1.7);
+      const o = { x: pos.x + Math.sin(th) * d, z: pos.z - Math.cos(th) * d }; pushOut(o); await moveTo({ x: o.x, z: o.z, th: Math.atan2(t.x - o.x, -(t.z - o.z)) }); await celebrate(); return true; }
+    falseAlarms++; $('#sFalse').textContent = falseAlarms;
+    say(a.box ? 'JEV thought it saw Prod. It was another god.' : 'JEV thought it saw Prod, but could not point to where.');
+    if (hit >= 0) { flagged.add(hit); figs[hit].material = matFalse; }
+    await sleep(instant ? 0 : CLIP && stepN < 40 ? 650 : 900 / speed); showBox(null);
+  } else say('');
+  await moveTo(a.pos || advance(pos, a.go.choice)); return false; }
+
+function setSpeed(v) { speed = v; document.querySelectorAll('[data-s]').forEach((x) => x.classList.toggle('on', +x.dataset.s === v)); }
+const clipSpeed = (n) => { const s = (Q.get('clip') || '').split(',').map(Number); return n < (s[0] || 3) ? 1 : n < (s[1] || 30) ? 4 : 16; };
+async function hunt() { const steps = []; let end = 'gave up after ' + MAX_STEPS + ' steps';
+  for (let n = 0; n < MAX_STEPS; n++) { let a;
+    if (CLIP) setSpeed(clipSpeed(n));
+    if (run) { a = run.steps[n]; if (!a) { end = run.end; break; } }
+    else { const r = await fetch('/prod-step', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ frame: frame(), ref: window.__ref }) });
+      a = await r.json(); if (!r.ok) { say('JEV could not answer: ' + (a.error || r.status)); mode = 'manual'; return; } }
+    const done = await applyAnswers(a);
+    steps.push({ seen: a.seen, go: a.go, box: a.box, pos: done ? undefined : { x: +pos.x.toFixed(3), z: +pos.z.toFixed(3), th: +pos.th.toFixed(4) } });
+    if (done) { end = 'found'; break; } }
+  if (!run) { const out = { recorded: new Date().toISOString(), model: 'jev-latest', end, falseAlarms, seen: seenSet.size, steps };
+    await fetch('/save-run?page=prod-not-god-w6k2', { method: 'POST', body: JSON.stringify(out) }); say((end === 'found' ? 'Found on step ' + stepN : 'Not found: ' + end) + '. Run saved.'); }
+  else if (end !== 'found') say('This run ended without finding Prod (' + end + ').');
+  mode = 'done'; window.__done = true; }
+
+// ---------- intro, controls ----------
+$('#modeNote').textContent = LIVE ? 'Live mode: every step is a real call to JEV through the local recorder.'
+  : run ? 'A replay of a real run, recorded ' + new Date(run.recorded).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) + '. Every decision is the one JEV made.'
+  : 'No JEV run has been recorded yet, so for now you can walk the crowd yourself with the arrow keys.';
+$('#bStart').textContent = run || LIVE ? 'Start the hunt' : 'Walk the crowd';
+$('#note').innerHTML = '<ul><li>The crowd is <b>' + (P.length - 1) + ' tech gods and one Prod</b>, all standing cardboard cutouts.</li><li>At every step <b>JEV sees one first-person picture</b> and a picture of Prod, and answers two questions: is Prod in view, and which way next. The bars are the probabilities it returned.</li><li>When JEV says yes, it draws a <b>box</b> round Prod and the page checks it against where Prod really is. Gods it mistakes for Prod turn red.</li><li>Figures Diogo has had a clear look at <b>fade to grey</b>, and he drops a small white JEV mark at every step.</li></ul>';
+
+function orbit(t) { const a = t * 0.00025 + 0.6; camera.position.set(pos.x + Math.sin(a) * 3.6, 1.6, pos.z + Math.cos(a) * 3.6); camera.lookAt(pos.x - Math.cos(a) * 1.3, 1.1, pos.z + Math.sin(a) * 1.3); }
+function loop(t) { if (mode === 'intro') orbit(t);
+  if (cheer) { const u = (t - cheer) / 1000, c = cheerCam(Math.sin(u * 0.35) * 0.45); camera.position.copy(c.p); camera.lookAt(c.l); hero.position.y = Math.abs(Math.sin(u * 5)) * 0.13 * Math.max(0, 1 - u / 6); }
+  faceCamera(); renderer.render(scene, camera); requestAnimationFrame(loop); }
+function resize() { const r = canvas.getBoundingClientRect(); renderer.setSize(r.width, r.height, false); }
+addEventListener('resize', resize); resize(); requestAnimationFrame(loop);
+
+async function begin() { if (mode !== 'intro') return; mode = 'dive'; $('#intro').style.display = 'none';
+  const from = camera.position.clone(), fq = camera.quaternion.clone(); setCam(pos.x, pos.z, pos.th); const tq = camera.quaternion.clone(), to = camera.position.clone();
+  const sp = speed; speed = 1; await tween(1400, (t) => { camera.position.lerpVectors(from, to, t); camera.quaternion.slerpQuaternions(fq, tq, t); if (t > 0.8) hero.visible = false; }); speed = sp;
+  hero.visible = false; setCam(pos.x, pos.z, pos.th); dropCrumb(pos.x, pos.z, pos.th); markSeen(); drawMap();
+  $('#hud').hidden = $('#map').hidden = false;
+  if (run || LIVE) { mode = 'hunt'; $('#controls').style.display = 'flex'; hunt(); }
+  else { mode = 'manual'; $('#hud h2').textContent = 'You are Diogo'; say('Arrow keys: left, right, up for straight, down to turn back.'); } }
+$('#bStart').onclick = begin;
+$('#bPlay').onclick = () => { paused = !paused; $('#bPlay').textContent = paused ? 'Play' : 'Pause'; };
+for (const b of document.querySelectorAll('[data-s]')) b.onclick = () => setSpeed(+b.dataset.s);
+let busy = false;
+addEventListener('keydown', async (e) => { const act = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'straight', ArrowDown: 'turn_around' }[e.key];
+  if (!act || mode !== 'manual' || busy) return; e.preventDefault(); busy = true; stepN++; $('#sStep').textContent = stepN; say('');
+  await moveTo(advance(pos, act)); if (Math.hypot(P[TARGET].x - pos.x, P[TARGET].z - pos.z) < 3) { found = true; figs[TARGET].material = matLive; drawMap(); say('You are standing next to Prod.'); } busy = false; });
+if (Q.has('auto')) begin();
+if (CLIP) setTimeout(begin, 5000);
+window.__jev = { frame, boxFigure, inView, P, TARGET, get pos() { return pos; }, setPos(p) { pos = { ...pos, ...p }; setCam(pos.x, pos.z, pos.th); } };
+</script>
+</body>
+</html>
